@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jeu de paroles de chanson</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f4f9;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 2rem;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 800px;
+            width: 100%;
+            background: #fff;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            animation: fadeIn 0.8s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        h1 {
+            text-align: center;
+            color: #4a69bd;
+            font-size: 2.25rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+        }
+        .audio-player {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 2rem;
+        }
+        .paroles p {
+            font-size: 1.125rem;
+            margin: 1.5rem 0;
+            line-height: 2;
+        }
+        .dropdown {
+            display: inline-block;
+            margin: 0 4px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 2px solid #ccc;
+            background-color: #f0f4f8;
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        .dropdown:hover {
+            border-color: #4a69bd;
+            box-shadow: 0 0 5px rgba(74, 105, 189, 0.5);
+        }
+        .dropdown.correct {
+            border-color: #28a745;
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .dropdown.incorrect {
+            border-color: #dc3545;
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .boutons {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+        .bouton {
+            padding: 12px 24px;
+            font-size: 1rem;
+            cursor: pointer;
+            border: none;
+            border-radius: 9999px;
+            color: #fff;
+            background-color: #4a69bd;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .bouton:hover {
+            background-color: #2e529a;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+        }
+        .message-resultat {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 1.25rem;
+            font-weight: 700;
+            transition: opacity 0.5s ease;
+        }
+        .popup, .intro-popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: #fff;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            text-align: center;
+            animation: popIn 0.3s ease-out;
+            border: 2px solid #4a69bd;
+        }
+        @keyframes popIn {
+            from { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+            to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        .popup-overlay, .intro-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 999;
+        }
+        .popup-summary {
+            font-size: 1rem;
+            text-align: left;
+            margin-top: 1rem;
+        }
+        .popup-summary p {
+            margin: 0.5rem 0;
+        }
+        #gameContent {
+            display: none;
+        }
+        .intro-popup input {
+            padding: 8px;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+            margin-top: 1rem;
+            width: 100%;
+            max-width: 300px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="introOverlay" class="intro-overlay"></div>
+    <div id="introPopup" class="intro-popup">
+        <h2 class="text-2xl font-bold mb-4 text-center">Bienvenue dans le Jeu de Paroles !</h2>
+        <p class="mb-4 text-lg">Écoutez la chanson et choisissez le bon mot pour chaque espace vide.</p>
+        <p class="mb-4">Une fois que vous avez rempli tous les champs, cliquez sur "Vérifier mes réponses" pour voir votre score.</p>
+        <p class="font-semibold mb-2">Pour commencer, veuillez entrer votre nom :</p>
+        <input type="text" id="playerNameInput" placeholder="Votre nom" class="mb-4">
+        <button id="startButton" class="bouton">Commencer le jeu</button>
+    </div>
+
+    <div id="gameContent" class="container">
+        <h1>Devinez les mots manquants</h1>
+        <div class="audio-player">
+            <audio controls>
+                <source src="chanson.mp3" type="audio/mpeg">
+                Votre navigateur ne supporte pas l'élément audio.
+            </audio>
+        </div>
+        
+        <div class="paroles">
+            <p>
+                Moi je n'étais <select id="mot1" class="dropdown"></select><br>
+                Et voilà qu'aujourd'hui<br>
+                Je suis le gardien<br>
+                Du sommeil de ses <select id="mot2" class="dropdown"></select><br>
+                Je l'aime à <select id="mot3" class="dropdown"></select>
+            </p>
+            <p>
+                Vous pouvez détruire<br>
+                Tout ce qu'il vous <select id="mot4" class="dropdown"></select><br>
+                Elle n'a qu'à <select id="mot5" class="dropdown"></select><br>
+                L'espace de ses bras<br>
+                Pour tout <select id="mot6" class="dropdown"></select><br>
+                Pour tout <select id="mot7" class="dropdown"></select><br>
+                Je l'aime à <select id="mot8" class="dropdown"></select>
+            </p>
+            <p>
+                Elle a gommé les chiffres<br>
+                Des horloges du <select id="mot9" class="dropdown"></select><br>
+                Elle a fait de ma vie<br>
+                Des cocottes en <select id="mot10" class="dropdown"></select><br>
+                Des éclats de rire
+            </p>
+            <p>
+                Elle a bâti des ponts<br>
+                Entre nous et le ciel<br>
+                Et nous les traversons<br>
+                À chaque fois qu'elle<br>
+                Ne veut pas dormir<br>
+                Ne veut pas <select id="mot11" class="dropdown"></select><br>
+                Je l'aime à <select id="mot12" class="dropdown"></select>
+            </p>
+            <p>
+                Elle a dû faire toutes les guerres<br>
+                Pour être si forte aujourd'hui<br>
+                Elle a dû faire toutes les guerres<br>
+                De la vie<br>
+                Et l'amour aussi
+            </p>
+            <p>
+                Elle vit de son <select id="mot13" class="dropdown"></select><br>
+                Son rêve d'opaline<br>
+                Elle danse au milieu<br>
+                Des forêts qu'elle dessine<br>
+                Je l'aime à <select id="mot14" class="dropdown"></select>
+            </p>
+            <p>
+                Elle porte des <select id="mot15" class="dropdown"></select><br>
+                Qu'elle laisse s'envoler<br>
+                Elle me chante souvent<br>
+                Que j'ai tort d'essayer<br>
+                De les retenir<br>
+                De les <select id="mot16" class="dropdown"></select><br>
+                Je l'aime à <select id="mot17" class="dropdown"></select>
+            </p>
+            <p>
+                Pour monter dans sa grotte<br>
+                Cachée sous les toits<br>
+                Je dois clouer des <select id="mot18" class="dropdown"></select><br>
+                À mes sabots de <select id="mot19" class="dropdown"></select><br>
+                Je l'aime à <select id="mot20" class="dropdown"></select>
+            </p>
+            <p>
+                Je dois juste m'asseoir<br>
+                Je ne dois pas <select id="mot21" class="dropdown"></select><br>
+                Je ne dois rien vouloir<br>
+                Je dois juste <select id="mot22" class="dropdown"></select><br>
+                De lui appartenir<br>
+                De lui <select id="mot23" class="dropdown"></select><br>
+                Je l'aime à <select id="mot24" class="dropdown"></select>
+            </p>
+            <p>
+                Elle a dû faire toutes les guerres<br>
+                Pour être si forte aujourd'hui<br>
+                Elle a dû faire toutes les guerres<br>
+                De la vie, et l'amour aussi
+            </p>
+            <p>
+                Moi je n'étais <select id="mot25" class="dropdown"></select><br>
+                Et voilà qu'aujourd'hui<br>
+                Je suis le gardien<br>
+                Du sommeil de ses <select id="mot26" class="dropdown"></select><br>
+                Je l'aime à <select id="mot27" class="dropdown"></select>
+            </p>
+            <p>
+                Vous pouvez détruire<br>
+                Tout ce qu'il vous plaira<br>
+                Elle n'aura qu'à ouvrir<br>
+                L'espace de ses bras<br>
+                Pour tout <select id="mot28" class="dropdown"></select><br>
+                Pour tout <select id="mot29" class="dropdown"></select><br>
+                Je l'aime à <select id="mot30" class="dropdown"></select>
+            </p>
+        </div>
+        
+        <div class="boutons">
+            <button id="checkButton" class="bouton">Vérifier mes réponses</button>
+            <button id="showButton" class="bouton">Afficher les réponses</button>
+        </div>
+
+        <div id="resultat" class="message-resultat"></div>
+    </div>
+
+    <script>
+        let playerName = "";
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const motsManquants = [
+                { id: 'mot1', reponse: 'rien', options: ['rien', 'quelqu\'un', 'tout'] },
+                { id: 'mot2', reponse: 'nuits', options: ['nuits', 'jours', 'rêves'] },
+                { id: 'mot3', reponse: 'mourir', options: ['mourir', 'rire', 'souffrir'] },
+                { id: 'mot4', reponse: 'plaira', options: ['plaira', 'arrivera', 'viendra'] },
+                { id: 'mot5', reponse: 'ouvrir', options: ['ouvrir', 'fermer', 'prendre'] },
+                { id: 'mot6', reponse: 'reconstruire', options: ['reconstruire', 'détruire', 'faire'] },
+                { id: 'mot7', reponse: 'reconstruire', options: ['reconstruire', 'détruire', 'faire'] },
+                { id: 'mot8', reponse: 'mourir', options: ['mourir', 'rire', 'souffrir'] },
+                { id: 'mot9', reponse: 'quartier', options: ['quartier', 'village', 'monde'] },
+                { id: 'mot10', reponse: 'papier', options: ['papier', 'tissu', 'bois'] },
+                { id: 'mot11', reponse: 'dormir', options: ['dormir', 'partir', 'venir'] },
+                { id: 'mot12', reponse: 'mourir', options: ['mourir', 'rire', 'souffrir'] },
+                { id: 'mot13', reponse: 'mieux', options: ['mieux', 'pire', 'mal'] },
+                { id: 'mot14', reponse: 'mourir', options: ['mourir', 'rire', 'souffrir'] },
+                { id: 'mot15', reponse: 'rubans', options: ['rubans', 'fleurs', 'bijoux'] },
+                { id: 'mot16', reponse: 'retenir', options: ['retenir', 'perdre', 'laisser'] },
+                { id: 'mot17', reponse: 'mourir', options: ['mourir', 'rire', 'souffrir'] },
+                { id: 'mot18', reponse: 'notes', options: ['notes', 'clous', 'pas'] },
+                { id: 'mot19', reponse: 'bois', options: ['bois', 'fer', 'verre'] },
+                { id: 'mot20', reponse: 'mourir', options: ['mourir', 'rire', 'souffrir'] },
+                { id: 'mot21', reponse: 'parler', options: ['parler', 'chanter', 'bouger'] },
+                { id: 'mot22', reponse: 'essayer', options: ['essayer', 'réussir', 'parvenir'] },
+                { id: 'mot23', reponse: 'appartenir', options: ['appartenir', 'échapper', 'fuir'] },
+                { id: 'mot24', reponse: 'mourir', options: ['mourir', 'rire', 'souffrir'] },
+                { id: 'mot25', reponse: 'rien', options: ['rien', 'quelqu\'un', 'tout'] },
+                { id: 'mot26', reponse: 'nuits', options: ['nuits', 'jours', 'rêves'] },
+                { id: 'mot27', reponse: 'mourir', options: ['mourir', 'rire', 'souffrir'] },
+                { id: 'mot28', reponse: 'reconstruire', options: ['reconstruire', 'détruire', 'faire'] },
+                { id: 'mot29', reponse: 'reconstruire', options: ['reconstruire', 'détruire', 'faire'] },
+                { id: 'mot30', reponse: 'mourir', options: ['mourir', 'rire', 'souffrir'] }
+            ];
+
+            const shuffleArray = array => {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+            };
+
+            motsManquants.forEach(item => {
+                const selectElement = document.getElementById(item.id);
+                if (selectElement) {
+                    const options = [...item.options];
+                    shuffleArray(options); 
+                    const defaultOption = document.createElement('option');
+                    defaultOption.value = "";
+                    defaultOption.textContent = "---";
+                    defaultOption.disabled = true;
+                    defaultOption.selected = true;
+                    selectElement.appendChild(defaultOption);
+
+                    options.forEach(option => {
+                        const optionElement = document.createElement('option');
+                        optionElement.value = option;
+                        optionElement.textContent = option;
+                        selectElement.appendChild(optionElement);
+                    });
+                }
+            });
+
+            document.getElementById('startButton').addEventListener('click', () => {
+                playerName = document.getElementById('playerNameInput').value.trim();
+                document.getElementById('introPopup').style.display = 'none';
+                document.getElementById('introOverlay').style.display = 'none';
+                document.getElementById('gameContent').style.display = 'block';
+            });
+
+            document.getElementById('checkButton').addEventListener('click', () => {
+                let reponsesCorrectes = 0;
+                let reponsesIncorrectes = 0;
+                motsManquants.forEach(item => {
+                    const selectElement = document.getElementById(item.id);
+                    if (selectElement) {
+                        const estCorrect = selectElement.value === item.reponse;
+                        selectElement.classList.remove('correct', 'incorrect');
+                        if (estCorrect) {
+                            reponsesCorrectes++;
+                            selectElement.classList.add('correct');
+                        } else {
+                            reponsesIncorrectes++;
+                            selectElement.classList.add('incorrect');
+                        }
+                    }
+                });
+
+                const tousRemplis = [...document.querySelectorAll('.dropdown')].every(select => select.value !== "");
+                const message = document.getElementById('resultat');
+
+                if (tousRemplis) {
+                    const erreurs = motsManquants.length - reponsesCorrectes;
+                    const date = new Date().toLocaleDateString('fr-FR');
+                    message.textContent = `Vous avez ${reponsesCorrectes} sur ${motsManquants.length} réponses correctes !`;
+                    message.className = 'message-resultat';
+
+                    showPopup(playerName, reponsesCorrectes, erreurs, date);
+                } else {
+                    message.textContent = "Veuillez remplir toutes les options avant de vérifier.";
+                    message.className = 'message-resultat incorrect';
+                }
+            });
+
+            document.getElementById('showButton').addEventListener('click', () => {
+                let messageDiv = document.getElementById('resultat');
+                
+                motsManquants.forEach(item => {
+                    const selectElement = document.getElementById(item.id);
+                    if (selectElement) {
+                        selectElement.value = item.reponse;
+                        selectElement.classList.remove('incorrect');
+                        selectElement.classList.add('correct');
+                    }
+                });
+                
+                messageDiv.textContent = `Les réponses ont été affichées.`;
+                messageDiv.className = 'message-resultat correct';
+            });
+        });
+
+        function showPopup(nom, correct, erreurs, date) {
+            const overlay = document.createElement('div');
+            overlay.className = 'popup-overlay';
+            document.body.appendChild(overlay);
+
+            const popup = document.createElement('div');
+            popup.className = 'popup';
+            popup.innerHTML = `
+                <h2 class="text-xl font-bold mb-2">Résumé du jeu</h2>
+                <div class="popup-summary">
+                    <p><strong>Nom :</strong> ${nom || 'Anonyme'}</p>
+                    <p><strong>Date :</strong> ${date}</p>
+                    <p><strong>Bonnes réponses :</strong> ${correct}</p>
+                    <p><strong>Erreurs :</strong> ${erreurs}</p>
+                </div>
+                <div class="mt-4 flex gap-2 justify-center">
+                    <button id="copyButton" class="bouton">Copier le résumé</button>
+                    <button class="bouton" onclick="closePopup()">Fermer</button>
+                </div>
+            `;
+            document.body.appendChild(popup);
+
+            document.getElementById('copyButton').addEventListener('click', () => {
+                const summaryText = `
+                    Résumé du jeu :
+                    Nom : ${nom || 'Anonyme'}
+                    Date : ${date}
+                    Bonnes réponses : ${correct}
+                    Erreurs : ${erreurs}
+                `.trim();
+                
+                const tempInput = document.createElement('textarea');
+                tempInput.value = summaryText;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempInput);
+                
+                showPopupConfirmation("Résumé copié !");
+            });
+        }
+
+        function showPopupConfirmation(message) {
+            const popup = document.querySelector('.popup');
+            if (popup) {
+                const confirmationDiv = document.createElement('div');
+                confirmationDiv.textContent = message;
+                confirmationDiv.style.marginTop = '10px';
+                confirmationDiv.style.color = '#28a745';
+                confirmationDiv.style.fontWeight = 'bold';
+                popup.appendChild(confirmationDiv);
+            }
+        }
+
+        function closePopup() {
+            const popup = document.querySelector('.popup');
+            const overlay = document.querySelector('.popup-overlay');
+            if (popup) popup.remove();
+            if (overlay) overlay.remove();
+        }
+    </script>
+</body>
+</html>
